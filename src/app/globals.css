@@ -1,0 +1,69 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: "Fraunces", serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --font-dari: "Vazirmatn", sans-serif;
+}
+
+* {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #f5f6f8;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgba(59, 76, 158, 0.05), transparent 40%),
+    radial-gradient(circle at 0% 100%, rgba(212, 160, 23, 0.06), transparent 40%);
+  background-attachment: fixed;
+}
+
+.dari {
+  direction: rtl;
+  font-family: var(--font-dari);
+  line-height: 2;
+  text-align: right;
+}
+
+::selection {
+  background: rgba(212, 160, 23, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #d4a017;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Case color chips, used throughout lessons/analyzer so the same case always
+   reads as the same color — a small but real memory aid. */
+.case-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.case-chip[data-case="Nominativ"] { background: rgba(59,76,158,0.1); color: #3B4C9E; }
+.case-chip[data-case="Akkusativ"] { background: rgba(201,154,60,0.16); color: #9C6C0B; }
+.case-chip[data-case="Dativ"] { background: rgba(168,50,80,0.1); color: #A83250; }
+.case-chip[data-case="Genitiv"] { background: rgba(46,139,124,0.12); color: #2E8B7C; }
+.case-chip[data-case="-"], .case-chip[data-case="Verb"] { background: rgba(14,17,32,0.06); color: #4B4E5C; }

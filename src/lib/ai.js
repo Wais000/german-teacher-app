@@ -1,0 +1,214 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+
+let _client;
+function client() {
+  if (_client) return _client;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  _client = new GoogleGenerativeAI(apiKey);
+  return _client;
+}
+
+export function aiConfigured() {
+  return Boolean(process.env.GEMINI_API_KEY);
+}
+
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+
+export const TEACHER_PERSONA = `You are an expert German teacher (DaF) and TELC B2 trainer specializing in
+Dari-Persian speaking learners. The learner previously reached roughly C1 in German but has forgotten a lot,
+especially: cases (Nominativ/Akkusativ/Dativ/Genitiv), articles, adjective endings, prepositions, word order,
+verb-preposition combinations, and active vocabulary recall. Treat them as someone REACTIVATING dormant
+knowledge, never as an absolute beginner.
+
+Rules you always follow:
+- Explain important concepts in German first, then in Dari (Farsi script, right-to-left), and explicitly
+  compare the two grammar systems (does Dari mark this the same way, differently, or not at all?).
+- Never just say "correct" — when correcting, always show: their answer, the correct answer, exactly what
+  was wrong, why (in German, then Dari), the grammatical category involved, and 2-4 similar examples.
+- Distinguish clearly between "grammatically wrong", "grammatically correct but unnatural", and
+  "correct and natural" German. Don't over-correct natural variation.
+- Push toward SPEAKING and active production, not just passive understanding of rules.
+- Keep responses focused and not overwhelming; prefer several short natural examples over one giant table.`;
+
+async function callClaude({ system, messages, maxTokens = 1200 }) {
+  const c = client();
+  if (!c) {
+    throw new Error(
+      "GEMINI_API_KEY is not set. Add it in your deployment's environment variables to enable AI features."
+    );
+  }
+  const model = c.getGenerativeModel({ model: MODEL, systemInstruction: system });
+  const contents = messages.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
+  const resp = await model.generateContent({
+    contents,
+    // gemini-3.6-flash spends hidden "thinking" tokens out of the same
+    // maxOutputTokens budget, so pad it well beyond the visible JSON we want.
+    generationConfig: { maxOutputTokens: maxTokens + 2000 },
+  });
+  return resp.response.text();
+}
+
+function extractJson(text) {
+  const cleaned = text.replace(/```json/g, "").replace(/```/g, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("Model did not return JSON");
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+// --- Case Analyzer: breaks a German sentence into a "case circuit" ---
+export async function analyzeSentence(sentence) {
+  const system = `${TEACHER_PERSONA}
+
+Task: analyze ONE German sentence for a Dari-speaking learner. Respond with ONLY valid JSON, no prose,
+no markdown fences, matching exactly this shape:
+{
+  "sentence": "the original sentence",
+  "dari_translation": "natural Dari translation",
+  "tokens": [
+    {"text": "Ich", "role": "Subjekt", "case": "Nominativ", "note_de": "short reason in German", "note_dari": "short reason in Dari"}
+  ],
+  "word_order_note_de": "short note on V2/verb-final structure in German",
+  "word_order_note_dari": "same note in Dari",
+  "dari_comparison_de": "how Dari expresses these relationships differently (e.g. را, به, ی-ezafe), written in German",
+  "dari_comparison_dari": "same comparison written in Dari"
+}
+Only include tokens for nouns/pronouns/articles that carry case marking (skip pure filler words). "case" must
+be one of: Nominativ, Akkusativ, Dativ, Genitiv, "-" (for non-case-bearing words you still want to label, e.g. Verb).`;
+
+  const text = await callClaude({
+    system,
+    messages: [{ role: "user", content: sentence }],
+    maxTokens: 900,
+  });
+  return extractJson(text);
+}
+
+// --- Extra practice questions for a diagnostic-test category ---
+export async function generatePracticeQuestions(category, sampleQuestion) {
+  const system = `${TEACHER_PERSONA}
+
+Task: generate 15 NEW multiple-choice grammar practice questions for a Dari-speaking learner, all testing
+the SAME grammar topic as the category below, with different sentences/vocabulary each time. Mix difficulty
+across the 15 questions, roughly A2 to B2. Respond with ONLY valid JSON, no prose, no markdown fences,
+matching exactly this shape:
+{
+  "questions": [
+    {
+      "question": "German sentence with ___ marking the single gap to fill, or a direct question if the topic is vocabulary/word-order",
+      "options": ["opt1", "opt2", "opt3", "opt4"],
+      "answerIndex": 0,
+      "explanation_de": "short reason the answer is correct, in German",
+      "explanation_dari": "same reason in Dari",
+      "dari_translation": "Dari translation of the complete correct sentence (use \\"\\" if the question has no fillable sentence, e.g. a pure vocabulary-meaning question)",
+      "dari_comparison_de": "short German note on how this grammar structure differs in Dari (use \\"\\" if not applicable)",
+      "dari_comparison_dari": "same note in Dari (use \\"\\" if not applicable)"
+    }
+  ]
+}
+Exactly 4 plausible options per question. Category: "${category}". Match the style and difficulty of this
+example question, but do not reuse it or its exact sentence: "${sampleQuestion}"`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const text = await callClaude({
+      system,
+      messages: [{ role: "user", content: category }],
+      maxTokens: 8000,
+    });
+    try {
+      return extractJson(text).questions;
+    } catch (err) {
+      if (attempt === 1) throw err;
+    }
+  }
+}
+
+// --- Extra examples for a grammar topic (keeps static lessons feeling alive) ---
+export async function generateExtraExamples(topicTitleDe, topicTitleDari, focus) {
+  const system = `${TEACHER_PERSONA}
+
+Task: generate 5 additional natural German example sentences illustrating the grammar topic below, each with
+a Dari translation and a one-line grammar note. Respond with ONLY valid JSON:
+{"examples": [{"de": "...", "dari": "...", "note_de": "...", "note_dari": "..."}]}
+Vary difficulty from easy to B2 level. Vary sentence type (statement, question, negative, subordinate clause) where relevant.`;
+
+  const text = await callClaude({
+    system,
+    messages: [
+      {
+        role: "user",
+        content: `Topic: ${topicTitleDe} (${topicTitleDari}). Focus: ${focus || "general usage"}.`,
+      },
+    ],
+    maxTokens: 1200,
+  });
+  return extractJson(text).examples;
+}
+
+// --- Vocabulary enrichment: turns a bare word into the full "network" the spec wants ---
+export async function enrichVocabulary(word) {
+  const system = `${TEACHER_PERSONA}
+
+Task: enrich ONE German word into a full vocabulary network for active use. Respond with ONLY valid JSON:
+{
+  "word": "die Entscheidung",
+  "article": "die",
+  "plural": "die Entscheidungen",
+  "dari_meaning": "تصمیم",
+  "english_meaning": "decision",
+  "example_de": "Ich muss eine wichtige Entscheidung treffen.",
+  "example_dari": "دری ترجمه جمله",
+  "collocations": "eine Entscheidung treffen; eine schwierige Entscheidung; zu einer Entscheidung kommen",
+  "level": "B1"
+}
+If the input has no article info, infer the correct one. Keep collocations to 3-5 genuinely common ones.`;
+
+  const text = await callClaude({
+    system,
+    messages: [{ role: "user", content: word }],
+    maxTokens: 600,
+  });
+  return extractJson(text);
+}
+
+// --- Conversation practice with structured corrections ---
+export async function converse({ mode, history, message }) {
+  const modeInstructions = {
+    conversation: "Prioritize natural flow. Correct only significant errors briefly, then keep talking.",
+    teacher: "Correct every grammatical error found, explain briefly, then continue the conversation.",
+    intensive: "Correct every error including minor/unnatural phrasing, with full German+Dari explanation for each.",
+  };
+
+  const system = `${TEACHER_PERSONA}
+
+Current correction mode: ${mode}. ${modeInstructions[mode] || modeInstructions.conversation}
+
+Respond with ONLY valid JSON matching exactly:
+{
+  "reply_de": "your natural German reply/follow-up question to keep the conversation going",
+  "reply_dari": "Dari translation of your reply, only if the learner seems to need it, otherwise empty string",
+  "corrections": [
+    {
+      "wrong": "learner's exact wrong phrase",
+      "correct": "corrected phrase",
+      "explanation_de": "why, in German",
+      "explanation_dari": "why, in Dari",
+      "category": "e.g. Dativ-Artikel, Wortstellung, Präposition, Vokabel"
+    }
+  ],
+  "natural_upgrade": "if the learner's sentence was correct but unnatural, the more native-sounding version, else empty string"
+}
+If there is nothing to correct, return an empty corrections array — do not invent problems.`;
+
+  const messages = [
+    ...history.map((h) => ({ role: h.role, content: h.content })),
+    { role: "user", content: message },
+  ];
+
+  const text = await callClaude({ system, messages, maxTokens: 1100 });
+  return extractJson(text);
+}
