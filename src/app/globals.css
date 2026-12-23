@@ -8,7 +8,7 @@
   --font-display: "Fraunces", serif;
   --font-body: "Inter", sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
-  --font-dari: "Vazirmatn", sans-serif;
+  --font-rtl: "Vazirmatn", sans-serif;
 }
 
 * {
@@ -23,9 +23,9 @@ body {
   background-attachment: fixed;
 }
 
-.dari {
-  direction: rtl;
-  font-family: var(--font-dari);
+/* Text in the learner's language; right-to-left scripts get their own font. */
+.native[dir="rtl"] {
+  font-family: var(--font-rtl);
   line-height: 2;
   text-align: right;
 }

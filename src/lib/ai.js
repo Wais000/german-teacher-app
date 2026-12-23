@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getLanguage } from "./languages";
 
 let _client;
 function client() {
@@ -15,21 +16,24 @@ export function aiConfigured() {
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 
-export const TEACHER_PERSONA = `You are an expert German teacher (DaF) and TELC B2 trainer specializing in
-Dari-Persian speaking learners. The learner previously reached roughly C1 in German but has forgotten a lot,
+function teacherPersona(lang) {
+  const { nameEn, dir, aiNote } = getLanguage(lang);
+  return `You are an expert German teacher (DaF) and TELC B2 trainer specializing in
+${nameEn} speaking learners. The learner previously reached roughly C1 in German but has forgotten a lot,
 especially: cases (Nominativ/Akkusativ/Dativ/Genitiv), articles, adjective endings, prepositions, word order,
 verb-preposition combinations, and active vocabulary recall. Treat them as someone REACTIVATING dormant
 knowledge, never as an absolute beginner.
 
 Rules you always follow:
-- Explain important concepts in German first, then in Dari (Farsi script, right-to-left), and explicitly
-  compare the two grammar systems (does Dari mark this the same way, differently, or not at all?).
+- Explain important concepts in German first, then in ${nameEn}${dir === "rtl" ? " (in its own script, right-to-left)" : ""}, and explicitly
+  compare the two grammar systems (does ${nameEn} mark this the same way, differently, or not at all?).
 - Never just say "correct" — when correcting, always show: their answer, the correct answer, exactly what
-  was wrong, why (in German, then Dari), the grammatical category involved, and 2-4 similar examples.
+  was wrong, why (in German, then ${nameEn}), the grammatical category involved, and 2-4 similar examples.
 - Distinguish clearly between "grammatically wrong", "grammatically correct but unnatural", and
   "correct and natural" German. Don't over-correct natural variation.
 - Push toward SPEAKING and active production, not just passive understanding of rules.
-- Keep responses focused and not overwhelming; prefer several short natural examples over one giant table.`;
+- Keep responses focused and not overwhelming; prefer several short natural examples over one giant table.${aiNote ? `\n- ${aiNote}` : ""}`;
+}
 
 async function callClaude({ system, messages, maxTokens = 1200 }) {
   const c = client();
@@ -61,21 +65,22 @@ function extractJson(text) {
 }
 
 // --- Case Analyzer: breaks a German sentence into a "case circuit" ---
-export async function analyzeSentence(sentence) {
-  const system = `${TEACHER_PERSONA}
+export async function analyzeSentence(sentence, lang) {
+  const { nameEn } = getLanguage(lang);
+  const system = `${teacherPersona(lang)}
 
-Task: analyze ONE German sentence for a Dari-speaking learner. Respond with ONLY valid JSON, no prose,
+Task: analyze ONE German sentence for a ${nameEn}-speaking learner. Respond with ONLY valid JSON, no prose,
 no markdown fences, matching exactly this shape:
 {
   "sentence": "the original sentence",
-  "dari_translation": "natural Dari translation",
+  "native_translation": "natural ${nameEn} translation",
   "tokens": [
-    {"text": "Ich", "role": "Subjekt", "case": "Nominativ", "note_de": "short reason in German", "note_dari": "short reason in Dari"}
+    {"text": "Ich", "role": "Subjekt", "case": "Nominativ", "note_de": "short reason in German", "note_native": "short reason in ${nameEn}"}
   ],
   "word_order_note_de": "short note on V2/verb-final structure in German",
-  "word_order_note_dari": "same note in Dari",
-  "dari_comparison_de": "how Dari expresses these relationships differently (e.g. را, به, ی-ezafe), written in German",
-  "dari_comparison_dari": "same comparison written in Dari"
+  "word_order_note_native": "same note in ${nameEn}",
+  "comparison_de": "how ${nameEn} expresses these relationships differently, with its concrete words or endings, written in German",
+  "comparison_native": "same comparison written in ${nameEn}"
 }
 Only include tokens for nouns/pronouns/articles that carry case marking (skip pure filler words). "case" must
 be one of: Nominativ, Akkusativ, Dativ, Genitiv, "-" (for non-case-bearing words you still want to label, e.g. Verb).`;
@@ -89,10 +94,11 @@ be one of: Nominativ, Akkusativ, Dativ, Genitiv, "-" (for non-case-bearing words
 }
 
 // --- Extra practice questions for a diagnostic-test category ---
-export async function generatePracticeQuestions(category, sampleQuestion) {
-  const system = `${TEACHER_PERSONA}
+export async function generatePracticeQuestions(category, sampleQuestion, lang) {
+  const { nameEn } = getLanguage(lang);
+  const system = `${teacherPersona(lang)}
 
-Task: generate 15 NEW multiple-choice grammar practice questions for a Dari-speaking learner, all testing
+Task: generate 15 NEW multiple-choice grammar practice questions for a ${nameEn}-speaking learner, all testing
 the SAME grammar topic as the category below, with different sentences/vocabulary each time. Mix difficulty
 across the 15 questions, roughly A2 to B2. Respond with ONLY valid JSON, no prose, no markdown fences,
 matching exactly this shape:
@@ -103,14 +109,14 @@ matching exactly this shape:
       "options": ["opt1", "opt2", "opt3", "opt4"],
       "answerIndex": 0,
       "explanation_de": "short reason the answer is correct, in German",
-      "explanation_dari": "same reason in Dari",
-      "dari_translation": "Dari translation of the complete correct sentence (use \\"\\" if the question has no fillable sentence, e.g. a pure vocabulary-meaning question)",
-      "dari_comparison_de": "short German note on how this grammar structure differs in Dari (use \\"\\" if not applicable)",
-      "dari_comparison_dari": "same note in Dari (use \\"\\" if not applicable)"
+      "explanation_native": "same reason in ${nameEn}",
+      "native_translation": "${nameEn} translation of the complete correct sentence (use \\"\\" if the question has no fillable sentence, e.g. a pure vocabulary-meaning question)",
+      "comparison_de": "short German note on how this grammar structure differs in ${nameEn} (use \\"\\" if not applicable)",
+      "comparison_native": "same note in ${nameEn} (use \\"\\" if not applicable)"
     }
   ]
 }
-Exactly 4 plausible options per question. Category: "${category}". Match the style and difficulty of this
+Exactly 4 plausible options per question. If a question asks what a German word means, write its options in ${nameEn}. Category: "${category}". Match the style and difficulty of this
 example question, but do not reuse it or its exact sentence: "${sampleQuestion}"`;
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -128,12 +134,13 @@ example question, but do not reuse it or its exact sentence: "${sampleQuestion}"
 }
 
 // --- Extra examples for a grammar topic (keeps static lessons feeling alive) ---
-export async function generateExtraExamples(topicTitleDe, topicTitleDari, focus) {
-  const system = `${TEACHER_PERSONA}
+export async function generateExtraExamples(topicTitleDe, focus, lang) {
+  const { nameEn } = getLanguage(lang);
+  const system = `${teacherPersona(lang)}
 
 Task: generate 5 additional natural German example sentences illustrating the grammar topic below, each with
-a Dari translation and a one-line grammar note. Respond with ONLY valid JSON:
-{"examples": [{"de": "...", "dari": "...", "note_de": "...", "note_dari": "..."}]}
+a ${nameEn} translation and a one-line grammar note. Respond with ONLY valid JSON:
+{"examples": [{"de": "...", "native": "${nameEn} translation", "note_de": "...", "note_native": "note in ${nameEn}"}]}
 Vary difficulty from easy to B2 level. Vary sentence type (statement, question, negative, subordinate clause) where relevant.`;
 
   const text = await callClaude({
@@ -141,7 +148,7 @@ Vary difficulty from easy to B2 level. Vary sentence type (statement, question, 
     messages: [
       {
         role: "user",
-        content: `Topic: ${topicTitleDe} (${topicTitleDari}). Focus: ${focus || "general usage"}.`,
+        content: `Topic: ${topicTitleDe}. Focus: ${focus || "general usage"}.`,
       },
     ],
     maxTokens: 1200,
@@ -150,18 +157,19 @@ Vary difficulty from easy to B2 level. Vary sentence type (statement, question, 
 }
 
 // --- Vocabulary enrichment: turns a bare word into the full "network" the spec wants ---
-export async function enrichVocabulary(word) {
-  const system = `${TEACHER_PERSONA}
+export async function enrichVocabulary(word, lang) {
+  const { nameEn } = getLanguage(lang);
+  const system = `${teacherPersona(lang)}
 
 Task: enrich ONE German word into a full vocabulary network for active use. Respond with ONLY valid JSON:
 {
   "word": "die Entscheidung",
   "article": "die",
   "plural": "die Entscheidungen",
-  "dari_meaning": "تصمیم",
+  "native_meaning": "meaning in ${nameEn}",
   "english_meaning": "decision",
   "example_de": "Ich muss eine wichtige Entscheidung treffen.",
-  "example_dari": "دری ترجمه جمله",
+  "example_native": "${nameEn} translation of the example sentence",
   "collocations": "eine Entscheidung treffen; eine schwierige Entscheidung; zu einer Entscheidung kommen",
   "level": "B1"
 }
@@ -176,27 +184,28 @@ If the input has no article info, infer the correct one. Keep collocations to 3-
 }
 
 // --- Conversation practice with structured corrections ---
-export async function converse({ mode, history, message }) {
+export async function converse({ mode, history, message, lang }) {
+  const { nameEn } = getLanguage(lang);
   const modeInstructions = {
     conversation: "Prioritize natural flow. Correct only significant errors briefly, then keep talking.",
     teacher: "Correct every grammatical error found, explain briefly, then continue the conversation.",
-    intensive: "Correct every error including minor/unnatural phrasing, with full German+Dari explanation for each.",
+    intensive: `Correct every error including minor/unnatural phrasing, with full German+${nameEn} explanation for each.`,
   };
 
-  const system = `${TEACHER_PERSONA}
+  const system = `${teacherPersona(lang)}
 
 Current correction mode: ${mode}. ${modeInstructions[mode] || modeInstructions.conversation}
 
 Respond with ONLY valid JSON matching exactly:
 {
   "reply_de": "your natural German reply/follow-up question to keep the conversation going",
-  "reply_dari": "Dari translation of your reply, only if the learner seems to need it, otherwise empty string",
+  "reply_native": "${nameEn} translation of your reply, only if the learner seems to need it, otherwise empty string",
   "corrections": [
     {
       "wrong": "learner's exact wrong phrase",
       "correct": "corrected phrase",
       "explanation_de": "why, in German",
-      "explanation_dari": "why, in Dari",
+      "explanation_native": "why, in ${nameEn}",
       "category": "e.g. Dativ-Artikel, Wortstellung, Präposition, Vokabel"
     }
   ],

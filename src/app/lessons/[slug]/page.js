@@ -3,16 +3,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { LESSON_CONTENT } from "@/lib/lessonContent";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
 function ExampleCard({ ex }) {
   return (
     <div className="rounded-xl border border-ink-950/[0.07] bg-paper-card p-4">
       <p className="font-medium text-ink-950 mb-1">{ex.de}</p>
-      <p className="dari text-ink-950/60 text-sm mb-2">{ex.dari}</p>
-      {(ex.note_de || ex.note_dari) && (
+      <Native className="text-ink-950/60 text-sm mb-2">{ex.native}</Native>
+      {(ex.note_de || ex.note_native) && (
         <div className="pt-2 border-t border-ink-950/[0.06] grid sm:grid-cols-2 gap-2">
           <p className="text-xs text-ink-950/50">{ex.note_de}</p>
-          <p className="dari text-xs text-ink-950/40">{ex.note_dari}</p>
+          <Native className="text-xs text-ink-950/40">{ex.note_native}</Native>
         </div>
       )}
     </div>
@@ -21,7 +23,9 @@ function ExampleCard({ ex }) {
 
 export default function LessonPage() {
   const { slug } = useParams();
+  const { lang, language, content: { ui, lessons } } = useLanguage();
   const content = LESSON_CONTENT[slug];
+  const native = lessons[slug];
   const [topic, setTopic] = useState(null);
   const [extra, setExtra] = useState([]);
   const [loadingExtra, setLoadingExtra] = useState(false);
@@ -36,6 +40,9 @@ export default function LessonPage() {
       .catch(() => {});
   }, [slug]);
 
+  // Generated examples are written in one language, so drop them on a switch.
+  useEffect(() => setExtra([]), [slug, lang]);
+
   async function askForMore() {
     setLoadingExtra(true);
     setExtraError("");
@@ -43,7 +50,7 @@ export default function LessonPage() {
       const res = await fetch(`/api/lessons/${slug}/examples`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ titleDe: topic?.title_de, titleDari: topic?.title_dari }),
+        body: JSON.stringify({ titleDe: topic?.title_de }),
       }).then((r) => r.json());
       if (res.error) setExtraError(res.error);
       else setExtra((e) => [...e, ...res.examples]);
@@ -79,32 +86,32 @@ export default function LessonPage() {
       <Link href="/lessons" className="text-sm text-ink-950/40 hover:text-ink-950 mb-4 inline-block">← Alle Lektionen</Link>
 
       <h1 className="font-display text-2xl md:text-3xl font-semibold mb-1">{topic?.title_de || slug}</h1>
-      <p className="dari text-lg text-ink-950/45 mb-8">{topic?.title_dari}</p>
+      <Native className="text-lg text-ink-950/45 mb-8">{native.title}</Native>
 
       {/* Rule */}
       <section className="mb-8">
-        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-nom mb-2">Regel · قاعده</div>
+        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-nom mb-2">Regel · {ui.rule}</div>
         <div className="grid md:grid-cols-2 gap-4">
           <p className="text-ink-950/85 leading-relaxed">{content.rule_de}</p>
-          <p className="dari text-ink-950/75 leading-relaxed">{content.rule_dari}</p>
+          <Native className="text-ink-950/75 leading-relaxed">{native.rule}</Native>
         </div>
       </section>
 
       {/* Comparison */}
       <section className="mb-8 rounded-xl bg-signal-dat/[0.06] border border-signal-dat/20 p-5">
-        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-dat mb-2">Vergleich mit Dari · مقایسه با دری</div>
+        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-dat mb-2">Vergleich mit {language.nameDe} · {ui.comparison}</div>
         <div className="grid md:grid-cols-2 gap-4">
-          <p className="text-sm text-ink-950/80 leading-relaxed">{content.comparison_de}</p>
-          <p className="dari text-sm text-ink-950/70 leading-relaxed">{content.comparison_dari}</p>
+          <p className="text-sm text-ink-950/80 leading-relaxed">{native.comparison_de}</p>
+          <Native className="text-sm text-ink-950/70 leading-relaxed">{native.comparison}</Native>
         </div>
       </section>
 
       {/* Examples */}
       <section className="mb-8">
-        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-akk mb-3">Beispiele · مثال‌ها</div>
+        <div className="text-[11px] font-mono uppercase tracking-wide text-signal-akk mb-3">Beispiele · {ui.examples}</div>
         <div className="space-y-2.5">
           {content.examples.map((ex, i) => (
-            <ExampleCard key={i} ex={ex} />
+            <ExampleCard key={i} ex={{ ...ex, native: native.examples[i][0], note_native: native.examples[i][1] }} />
           ))}
           {extra.map((ex, i) => (
             <ExampleCard key={`extra-${i}`} ex={ex} />
@@ -123,7 +130,7 @@ export default function LessonPage() {
 
       {/* Exercise */}
       <section className="rounded-2xl border border-ink-950/[0.07] bg-paper-card shadow-card p-6">
-        <div className="text-[11px] font-mono uppercase tracking-wide text-ink-950/40 mb-3">Übung · تمرین</div>
+        <div className="text-[11px] font-mono uppercase tracking-wide text-ink-950/40 mb-3">Übung · {ui.exercise}</div>
         <p className="font-display text-lg mb-5">{content.exercise.question}</p>
         <div className="grid grid-cols-2 gap-2.5 mb-4">
           {content.exercise.options.map((opt, i) => {
@@ -159,7 +166,7 @@ export default function LessonPage() {
             </p>
             <div className="grid md:grid-cols-2 gap-3">
               <p className="text-sm text-ink-950/75">{content.exercise.explanation_de}</p>
-              <p className="dari text-sm text-ink-950/65">{content.exercise.explanation_dari}</p>
+              <Native className="text-sm text-ink-950/65">{native.explanation}</Native>
             </div>
             <button
               onClick={() => { setChecked(false); setChosen(null); }}

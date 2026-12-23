@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
+import { currentUser, noUserResponse } from "@/lib/user";
 import { analyzeSentence } from "@/lib/ai";
-import { ensureSchema, recordActivity } from "@/lib/db";
+import { recordActivity } from "@/lib/db";
+import { requestLang } from "@/lib/requestLang";
 
 export async function POST(req) {
   try {
+    const user = await currentUser();
+    if (!user) return noUserResponse();
     const { sentence } = await req.json();
     if (!sentence || !sentence.trim()) {
       return NextResponse.json({ error: "Bitte gib einen Satz ein." }, { status: 400 });
     }
-    const result = await analyzeSentence(sentence.trim());
+    const result = await analyzeSentence(sentence.trim(), requestLang());
 
-    await ensureSchema();
-    await recordActivity();
+    await recordActivity(user.id);
 
     return NextResponse.json(result);
   } catch (err) {

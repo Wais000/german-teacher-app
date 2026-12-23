@@ -2,33 +2,39 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CaseCircuit from "@/components/CaseCircuit";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
-const DEMO_ANALYSIS = {
-  sentence: "Ich gebe dem Mann das Buch.",
-  dari_translation: "من کتاب را به مرد می‌دهم.",
-  tokens: [
-    { text: "Ich", case: "Nominativ", note_de: "Subjekt: wer handelt?", note_dari: "فاعل: چه کسی عمل می‌کند؟" },
-    { text: "gebe", case: "-", role: "Verb" },
-    { text: "dem Mann", case: "Dativ", note_de: "geben + Dativ: wem?", note_dari: "geben با داتیف: به چه کسی؟" },
-    { text: "das Buch", case: "Akkusativ", note_de: "geben + Akkusativ: was?", note_dari: "geben با آکوزاتیف: چه چیزی؟" },
-  ],
-  word_order_note_de: "Verb an Position 2, dann Dativ vor Akkusativ (Person vor Sache).",
-  word_order_note_dari: "فعل در جایگاه دوم، سپس داتیف قبل از آکوزاتیف (شخص قبل از چیز).",
-  dari_comparison_de: "Dari markiert das Objekt mit را, ohne den Artikel selbst zu verändern.",
-  dari_comparison_dari: "دری مفعول را با «را» نشان می‌دهد، بدون اینکه خودِ آرتیکل تغییر کند.",
-};
+function demoAnalysis(demo) {
+  return {
+    sentence: "Ich gebe dem Mann das Buch.",
+    native_translation: demo.translation,
+    tokens: [
+      { text: "Ich", case: "Nominativ", note_de: "Subjekt: wer handelt?", note_native: demo.subject },
+      { text: "gebe", case: "-", role: "Verb" },
+      { text: "dem Mann", case: "Dativ", note_de: "geben + Dativ: wem?", note_native: demo.dative },
+      { text: "das Buch", case: "Akkusativ", note_de: "geben + Akkusativ: was?", note_native: demo.accusative },
+    ],
+    word_order_note_de: "Verb an Position 2, dann Dativ vor Akkusativ (Person vor Sache).",
+    word_order_note_native: demo.wordOrder,
+    comparison_de: demo.comparison_de,
+    comparison_native: demo.comparison,
+  };
+}
 
-function StatCard({ label, labelDari, value, accent }) {
+function StatCard({ label, labelNative, value, accent }) {
   return (
     <div className="rounded-2xl border border-ink-950/[0.07] bg-paper-card shadow-card p-5">
       <div className="text-3xl font-display font-semibold" style={{ color: accent }}>{value}</div>
       <div className="text-sm text-ink-950/60 mt-1">{label}</div>
-      <div className="dari text-xs text-ink-950/35">{labelDari}</div>
+      <Native as="div" className="text-xs text-ink-950/35">{labelNative}</Native>
     </div>
   );
 }
 
 export default function Dashboard() {
+  const { lang, content } = useLanguage();
+  const { ui } = content;
   const [progress, setProgress] = useState(null);
   const [roadmap, setRoadmap] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +48,7 @@ export default function Dashboard() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, []);
+  }, [lang]);
 
   const avgMastery =
     progress?.topics?.length
@@ -53,7 +59,7 @@ export default function Dashboard() {
     <div className="max-w-4xl">
       {/* Hero */}
       <div className="mb-10">
-        <div className="dari text-ember-600 text-sm mb-1">فعال‌سازی دوباره زبان آلمانی</div>
+        <Native as="div" className="text-ember-600 text-sm mb-1">{ui.tagline}</Native>
         <h1 className="font-display text-3xl md:text-4xl font-semibold text-ink-950 leading-tight mb-3">
           Du lernst Deutsch nicht neu — du aktivierst es wieder.
         </h1>
@@ -63,20 +69,20 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <CaseCircuit data={DEMO_ANALYSIS} />
+      <CaseCircuit data={demoAnalysis(content.demo)} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
-        <StatCard label="Tage in Folge" labelDari="روزهای پیاپی" value={loading ? "–" : progress?.streak ?? 0} accent="#D4A017" />
-        <StatCard label="Ø Grammatik-Meisterung" labelDari="میانگین تسلط دستوری" value={loading ? "–" : `${avgMastery}%`} accent="#3B4C9E" />
-        <StatCard label="Wörter fällig" labelDari="لغات سررسیده" value={loading ? "–" : progress?.vocabDue ?? 0} accent="#A83250" />
-        <StatCard label="Wörter aktiv gelernt" labelDari="لغات فعال‌شده" value={loading ? "–" : progress?.vocabLearned ?? 0} accent="#2E8B7C" />
+        <StatCard label="Tage in Folge" labelNative={ui.streak} value={loading ? "–" : progress?.streak ?? 0} accent="#D4A017" />
+        <StatCard label="Ø Grammatik-Meisterung" labelNative={ui.mastery} value={loading ? "–" : `${avgMastery}%`} accent="#3B4C9E" />
+        <StatCard label="Wörter fällig" labelNative={ui.wordsDue} value={loading ? "–" : progress?.vocabDue ?? 0} accent="#A83250" />
+        <StatCard label="Wörter aktiv gelernt" labelNative={ui.wordsLearned} value={loading ? "–" : progress?.vocabLearned ?? 0} accent="#2E8B7C" />
       </div>
 
       {/* Roadmap or CTA */}
       <div className="mt-10">
         <h2 className="font-display text-xl font-semibold mb-1">Dein Fahrplan</h2>
-        <p className="dari text-sm text-ink-950/40 mb-4">نقشه راه شما</p>
+        <Native className="text-sm text-ink-950/40 mb-4">{ui.roadmap}</Native>
 
         {!loading && roadmap.length === 0 && (
           <div className="rounded-2xl border border-dashed border-ink-950/15 p-6 text-center">
@@ -113,7 +119,7 @@ export default function Dashboard() {
       {progress?.mistakes?.length > 0 && (
         <div className="mt-10">
           <h2 className="font-display text-xl font-semibold mb-1">Wiederkehrende Fehler</h2>
-          <p className="dari text-sm text-ink-950/40 mb-4">خطاهای تکرارشونده</p>
+          <Native className="text-sm text-ink-950/40 mb-4">{ui.recurringMistakes}</Native>
           <div className="space-y-2">
             {progress.mistakes.slice(0, 5).map((m) => (
               <div key={m.id} className="flex items-center justify-between rounded-xl bg-paper-card border border-ink-950/[0.06] p-4">
@@ -133,17 +139,17 @@ export default function Dashboard() {
         <Link href="/analyze" className="rounded-xl border border-ink-950/[0.07] bg-paper-card p-4 hover:border-ember-400/50 hover:shadow-card transition-all">
           <div className="text-ember-500 mb-1">⚡</div>
           <div className="font-medium">Satz analysieren</div>
-          <div className="dari text-xs text-ink-950/40">تحلیل جمله</div>
+          <Native as="div" className="text-xs text-ink-950/40">{ui.analyze}</Native>
         </Link>
         <Link href="/conversation" className="rounded-xl border border-ink-950/[0.07] bg-paper-card p-4 hover:border-ember-400/50 hover:shadow-card transition-all">
           <div className="text-signal-dat mb-1">◐</div>
           <div className="font-medium">Jetzt sprechen üben</div>
-          <div className="dari text-xs text-ink-950/40">تمرین گفتگو</div>
+          <Native as="div" className="text-xs text-ink-950/40">{ui.conversation}</Native>
         </Link>
         <Link href="/vocabulary" className="rounded-xl border border-ink-950/[0.07] bg-paper-card p-4 hover:border-ember-400/50 hover:shadow-card transition-all">
           <div className="text-signal-gen mb-1">◆</div>
           <div className="font-medium">Wortschatz wiederholen</div>
-          <div className="dari text-xs text-ink-950/40">مرور لغات</div>
+          <Native as="div" className="text-xs text-ink-950/40">{ui.reviewVocabulary}</Native>
         </Link>
       </div>
     </div>

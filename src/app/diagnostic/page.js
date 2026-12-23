@@ -1,7 +1,22 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DIAGNOSTIC_QUESTIONS } from "@/lib/diagnosticQuestions";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
+
+// Adds the learner's-language side to a built-in question, giving it the same
+// shape as the AI-generated practice questions.
+function localizeQuestion(q, native) {
+  return {
+    ...q,
+    options: native.options || q.options,
+    explanation_native: native.explanation,
+    native_translation: native.translation,
+    comparison_de: native.comparison_de,
+    comparison_native: native.comparison,
+  };
+}
 
 function fullSentenceParts(q) {
   const template = q.question.replace(/\s*\([^)]*\)\s*$/, "");
@@ -54,20 +69,18 @@ function QuestionCard({ q, chosen, checked, onChoose }) {
                 </span>
                 {parts.after}
               </p>
-              {q.dari_translation && (
-                <p className="dari text-base text-ink-950/70 mb-3">{q.dari_translation}</p>
-              )}
-              {q.dari_comparison_de && (
-                <div className="grid md:grid-cols-2 gap-3 mb-3 pb-3 border-b border-ink-950/[0.06]">
-                  <p className="text-xs text-ink-950/55 leading-relaxed">{q.dari_comparison_de}</p>
-                  <p className="dari text-xs text-ink-950/50 leading-relaxed">{q.dari_comparison_dari}</p>
+              <Native className="text-base text-ink-950/70 mb-3">{q.native_translation}</Native>
+              {q.comparison_native && (
+                <div className={`grid ${q.comparison_de ? "md:grid-cols-2" : ""} gap-3 mb-3 pb-3 border-b border-ink-950/[0.06]`}>
+                  {q.comparison_de && <p className="text-xs text-ink-950/55 leading-relaxed">{q.comparison_de}</p>}
+                  <Native className="text-xs text-ink-950/50 leading-relaxed">{q.comparison_native}</Native>
                 </div>
               )}
             </>
           )}
           <div className="grid md:grid-cols-2 gap-3">
             <p className="text-sm text-ink-950/75">{q.explanation_de}</p>
-            <p className="dari text-sm text-ink-950/65">{q.explanation_dari}</p>
+            <Native className="text-sm text-ink-950/65">{q.explanation_native}</Native>
           </div>
         </div>
       )}
@@ -85,7 +98,7 @@ function PracticeView({ category, questions, loading, error, step, answers, chec
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-2xl font-semibold">Zusätzliche Übung</h1>
-          <p className="dari text-sm text-ink-950/40">{category}</p>
+          <p className="text-sm text-ink-950/40">{category}</p>
         </div>
         <button
           onClick={onClose}
@@ -167,6 +180,7 @@ function PracticeView({ category, questions, loading, error, step, answers, chec
 
 export default function DiagnosticPage() {
   const router = useRouter();
+  const { lang, content } = useLanguage();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const [checkedIds, setCheckedIds] = useState({});
@@ -182,7 +196,11 @@ export default function DiagnosticPage() {
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [practiceCheckedIds, setPracticeCheckedIds] = useState({});
 
-  const q = DIAGNOSTIC_QUESTIONS[step];
+  // Practice questions are generated in one language, so close them on a switch.
+  useEffect(() => setPracticeOpen(false), [lang]);
+
+  const baseQuestion = DIAGNOSTIC_QUESTIONS[step];
+  const q = localizeQuestion(baseQuestion, content.diagnostic[baseQuestion.id]);
   const isLast = step === DIAGNOSTIC_QUESTIONS.length - 1;
   const checked = Boolean(checkedIds[q.id]);
 
@@ -278,7 +296,7 @@ export default function DiagnosticPage() {
     return (
       <div className="max-w-2xl">
         <h1 className="font-display text-2xl font-semibold mb-1">Ergebnis</h1>
-        <p className="dari text-sm text-ink-950/40 mb-6">نتیجه</p>
+        <Native className="text-sm text-ink-950/40 mb-6">{content.ui.result}</Native>
 
         <div className="rounded-2xl bg-paper-card border border-ink-950/[0.07] shadow-card p-6 mb-6">
           <div className="font-display text-3xl font-semibold text-ember-500 mb-1">

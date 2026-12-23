@@ -3,4 +3,5 @@ node_modules
 .env.local
 .env*.local
 local.db
+local.db.backup-*
 german-teacher-app/

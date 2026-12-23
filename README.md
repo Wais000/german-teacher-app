@@ -1,7 +1,9 @@
 # Deutsch Reaktivierung — dein persönlicher B2/TELC-Trainer
 
 A single Next.js app (frontend + backend API routes together) built to reactivate
-forgotten German for a Dari-speaking learner who previously reached ~C1. It is
+forgotten German for a learner who previously reached ~C1, with explanations in
+the learner's own language (English, French, Spanish, Russian, Farsi,
+Arabic or Turkish). It is
 one project, so it deploys as **one free Vercel project** — no separate backend
 host needed.
 
@@ -13,15 +15,37 @@ host needed.
 |---|---|
 | **Übersicht** (Dashboard) | Streak, average grammar mastery, vocab due, your personalized roadmap, recurring mistakes. |
 | **Einstufungstest** (Diagnostic) | 18 quick questions across cases, articles, prepositions, word order, Konjunktiv II, passive, relative clauses, connectors, vocabulary. Builds your personal 7-phase roadmap. |
-| **Lektionen** (Lessons) | 12 grammar topics (the B1 reactivation + B2 curriculum). Each has: the rule in German *and* Dari, a German↔Dari structural comparison, examples, an "ask AI for 5 more examples" button, and a quick check exercise. |
-| **Satz-Analyse** (Case Analyzer) | Type ANY German sentence → AI breaks it into a color-coded "case circuit" (Nominativ/Akkusativ/Dativ/Genitiv), explains word order, and compares the structure to Dari. This is the core tool for building automatic case intuition. |
-| **Wortschatz** (Vocabulary) | Add a word → AI fills in article, plural, Dari meaning, example sentence, and common collocations. Review with spaced repetition (Again/Hard/Good/Easy), like Anki. |
-| **Gespräch** (Conversation) | Chat in German in one of three correction modes (Conversation / Teacher / Intensive). Every real mistake is shown as wrong → correct with a German+Dari explanation, and logged into your personal error database so recurring mistakes surface automatically. |
+| **Lektionen** (Lessons) | 12 grammar topics (the B1 reactivation + B2 curriculum). Each has: the rule in German *and* your language, a structural comparison of the two, examples, an "ask AI for 5 more examples" button, and a quick check exercise. |
+| **Satz-Analyse** (Case Analyzer) | Type ANY German sentence → AI breaks it into a color-coded "case circuit" (Nominativ/Akkusativ/Dativ/Genitiv), explains word order, and compares the structure to your language. This is the core tool for building automatic case intuition. |
+| **Wortschatz** (Vocabulary) | Add a word → AI fills in article, plural, meaning in your language, example sentence, and common collocations. Review with spaced repetition (Again/Hard/Good/Easy), like Anki. |
+| **Gespräch** (Conversation) | Chat in German in one of three correction modes (Conversation / Teacher / Intensive). Every real mistake is shown as wrong → correct with an explanation in German and your language, and logged into your personal error database so recurring mistakes surface automatically. |
 | **Fortschritt** (Progress) | Full mastery-per-topic view, your complete error database, and your roadmap. |
 
 Everything is bilingual by design: German explanation first (so you start
-thinking in German), then Dari, then an explicit comparison of how the two
+thinking in German), then your own language, then an explicit comparison of how the two
 grammar systems differ — matching how the app was specified to teach.
+
+### Languages
+
+Opening the app at `/` shows a landing page that explains it and asks which language
+you want explanations in (English is preselected on the first visit). The choice is stored in
+a cookie (`learner_lang`) and can be changed any time in the navigation. Grammar
+progress and mistakes are shared between languages; vocabulary is listed per
+language, because the saved meanings are written in it.
+
+### Personal codes instead of accounts
+
+There is no login, email or password. "Start learning" creates a profile with a
+random code such as `K7QM-4XTP`, remembered in a cookie (`learner_code`). Typing
+the code on another device opens the same progress. Whoever has a code can open
+that profile, and a lost code cannot be recovered.
+
+When upgrading an older database, its existing progress goes to the first profile
+that is created, so open the deployed app yourself before sharing the link.
+
+To add a language: add it to `src/lib/languages.js`, create
+`src/lib/content/<code>.js` with the same shape as the others, and register it in
+`src/lib/content/index.js`, and add its landing texts to `src/lib/landing.js`.
 
 ---
 

@@ -1,13 +1,15 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
 const MODES = [
-  { id: "conversation", label: "Gespräch", labelDari: "گفتگوی آزاد", desc: "nur wichtige Fehler" },
-  { id: "teacher", label: "Lehrer", labelDari: "معلم", desc: "jeder Fehler kurz erklärt" },
-  { id: "intensive", label: "Intensiv", labelDari: "فشرده", desc: "auch kleine Unnatürlichkeiten" },
+  { id: "conversation", label: "Gespräch", desc: "nur wichtige Fehler" },
+  { id: "teacher", label: "Lehrer", desc: "jeder Fehler kurz erklärt" },
+  { id: "intensive", label: "Intensiv", desc: "auch kleine Unnatürlichkeiten" },
 ];
 
-function CorrectionCard({ c }) {
+function CorrectionCard({ c, lang }) {
   return (
     <div className="rounded-xl bg-signal-dat/[0.06] border border-signal-dat/20 p-3.5 mt-2">
       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -17,12 +19,13 @@ function CorrectionCard({ c }) {
         <span className="text-sm font-medium text-signal-gen">{c.correct}</span>
       </div>
       <p className="text-xs text-ink-950/65">{c.explanation_de}</p>
-      <p className="dari text-xs text-ink-950/50">{c.explanation_dari}</p>
+      <Native lang={lang} className="text-xs text-ink-950/50">{c.explanation_native}</Native>
     </div>
   );
 }
 
 export default function ConversationPage() {
+  const { lang, content } = useLanguage();
   const [mode, setMode] = useState("conversation");
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -55,7 +58,7 @@ export default function ConversationPage() {
       } else {
         setMessages((m) => [
           ...m,
-          { role: "assistant", content: res.reply_de, replyDari: res.reply_dari, corrections: res.corrections, naturalUpgrade: res.natural_upgrade },
+          { role: "assistant", content: res.reply_de, lang, replyNative: res.reply_native, corrections: res.corrections, naturalUpgrade: res.natural_upgrade },
         ]);
       }
     } catch {
@@ -68,7 +71,7 @@ export default function ConversationPage() {
     <div className="max-w-2xl flex flex-col h-[calc(100vh-3rem)] md:h-[calc(100vh-5rem)]">
       <div className="mb-4">
         <h1 className="font-display text-2xl font-semibold mb-1">Gespräch üben</h1>
-        <p className="dari text-sm text-ink-950/40 mb-3">تمرین گفتگو</p>
+        <Native className="text-sm text-ink-950/40 mb-3">{content.ui.conversation}</Native>
         <div className="flex gap-2">
           {MODES.map((m) => (
             <button
@@ -101,14 +104,14 @@ export default function ConversationPage() {
                 }`}
               >
                 {m.content}
-                {m.replyDari && <p className="dari text-xs text-ink-950/40 mt-1 pt-1 border-t border-ink-950/[0.06]">{m.replyDari}</p>}
+                <Native lang={m.lang} className="text-xs text-ink-950/40 mt-1 pt-1 border-t border-ink-950/[0.06]">{m.replyNative}</Native>
               </div>
               {m.naturalUpgrade && (
                 <div className="mt-2 text-xs text-signal-gen bg-signal-gen/10 rounded-lg px-3 py-2">
                   Natürlicher: <span className="font-medium">{m.naturalUpgrade}</span>
                 </div>
               )}
-              {m.corrections?.map((c, j) => <CorrectionCard key={j} c={c} />)}
+              {m.corrections?.map((c, j) => <CorrectionCard key={j} c={c} lang={m.lang} />)}
             </div>
           </div>
         ))}

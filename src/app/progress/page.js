@@ -1,19 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function ProgressPage() {
+  const { lang, content } = useLanguage();
   const [data, setData] = useState(null);
 
   useEffect(() => {
     fetch("/api/progress").then((r) => r.json()).then(setData);
-  }, []);
+  }, [lang]);
 
   if (!data) return <div className="text-ink-950/40 text-sm">Lädt…</div>;
 
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-2xl font-semibold mb-1">Fortschritt</h1>
-      <p className="dari text-sm text-ink-950/40 mb-8">پیشرفت — نقاط قوت، ضعف و الگوهای تکرارشونده</p>
+      <Native className="text-sm text-ink-950/40 mb-8">{content.ui.progressIntro}</Native>
 
       <section className="mb-10">
         <div className="text-[11px] font-mono uppercase tracking-wide text-signal-nom mb-3">Grammatik-Meisterung</div>
@@ -34,7 +37,7 @@ export default function ProgressPage() {
 
       <section className="mb-10">
         <div className="text-[11px] font-mono uppercase tracking-wide text-signal-dat mb-3">
-          Fehlerdatenbank · بانک خطاها
+          Fehlerdatenbank · {content.ui.mistakeBank}
         </div>
         {data.mistakes.length === 0 ? (
           <p className="text-sm text-ink-950/40">Noch keine wiederkehrenden Fehler erfasst — übe im Gespräch, damit hier Muster erscheinen.</p>
@@ -51,7 +54,8 @@ export default function ProgressPage() {
                   <span className="text-signal-gen font-medium">→ {m.example_correct}</span>
                 </p>
                 <p className="text-xs text-ink-950/55 mt-1">{m.description_de}</p>
-                <p className="dari text-xs text-ink-950/40">{m.description_dari}</p>
+                {/* Only shown if this explanation was written in the current language */}
+                {m.lang === lang && <Native className="text-xs text-ink-950/40">{m.description_native}</Native>}
               </div>
             ))}
           </div>

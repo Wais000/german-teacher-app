@@ -20,6 +20,9 @@ export function db() {
   return _client;
 }
 
+// The *_dari columns hold the learner's-language text. The name dates from when
+// the app was Persian-only and is kept so existing databases still work; the
+// `lang` column says which language a row is in (older rows are all 'fa').
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS grammar_topics (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,15 +31,28 @@ CREATE TABLE IF NOT EXISTS grammar_topics (
   title_dari TEXT NOT NULL,
   category TEXT NOT NULL,
   cefr_level TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT UNIQUE NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS topic_progress (
+  user_id INTEGER NOT NULL,
+  slug TEXT NOT NULL,
   mastery_score INTEGER NOT NULL DEFAULT 0,
   attempts INTEGER NOT NULL DEFAULT 0,
   correct INTEGER NOT NULL DEFAULT 0,
-  last_reviewed_at TEXT
+  last_reviewed_at TEXT,
+  PRIMARY KEY (user_id, slug)
 );
 
 CREATE TABLE IF NOT EXISTS vocabulary (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL DEFAULT 1,
   word TEXT NOT NULL,
   article TEXT,
   plural TEXT,
@@ -46,6 +62,7 @@ CREATE TABLE IF NOT EXISTS vocabulary (
   example_dari TEXT,
   collocations TEXT,
   level TEXT NOT NULL DEFAULT 'B1',
+  lang TEXT NOT NULL DEFAULT 'fa',
   ease_factor REAL NOT NULL DEFAULT 2.5,
   interval_days INTEGER NOT NULL DEFAULT 0,
   repetitions INTEGER NOT NULL DEFAULT 0,
@@ -55,11 +72,13 @@ CREATE TABLE IF NOT EXISTS vocabulary (
 
 CREATE TABLE IF NOT EXISTS mistakes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL DEFAULT 1,
   category TEXT NOT NULL,
   description_de TEXT NOT NULL,
   description_dari TEXT NOT NULL,
   example_wrong TEXT,
   example_correct TEXT,
+  lang TEXT NOT NULL DEFAULT 'fa',
   occurrence_count INTEGER NOT NULL DEFAULT 1,
   first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_seen_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -67,6 +86,7 @@ CREATE TABLE IF NOT EXISTS mistakes (
 
 CREATE TABLE IF NOT EXISTS diagnostic_results (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL DEFAULT 1,
   category TEXT NOT NULL,
   score REAL NOT NULL,
   max_score REAL NOT NULL,
@@ -75,6 +95,7 @@ CREATE TABLE IF NOT EXISTS diagnostic_results (
 
 CREATE TABLE IF NOT EXISTS roadmap_phases (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL DEFAULT 1,
   phase_number INTEGER NOT NULL,
   title TEXT NOT NULL,
   focus_areas TEXT NOT NULL,
@@ -91,12 +112,15 @@ CREATE TABLE IF NOT EXISTS progress_snapshots (
   UNIQUE(snapshot_date)
 );
 
-CREATE TABLE IF NOT EXISTS activity_log (
-  activity_date TEXT PRIMARY KEY
+CREATE TABLE IF NOT EXISTS user_activity (
+  user_id INTEGER NOT NULL,
+  activity_date TEXT NOT NULL,
+  PRIMARY KEY (user_id, activity_date)
 );
 
 CREATE TABLE IF NOT EXISTS conversation_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL DEFAULT 1,
   mode TEXT NOT NULL,
   role TEXT NOT NULL,
   content TEXT NOT NULL,
@@ -119,12 +143,59 @@ const SEED_TOPICS = [
   ["konnektoren", "Konnektoren (B2)", "حروف ربط", "syntax", "B2", 12],
 ];
 
-export async function ensureSchema() {
+async function hasColumn(client, table, column) {
+  const info = await client.execute(`PRAGMA table_info(${table})`);
+  return info.rows.some((c) => c.name === column);
+}
+
+async function addColumn(client, table, column, definition) {
+  if (await hasColumn(client, table, column)) return;
+  try {
+    await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  } catch (err) {
+    // A parallel server process may have added it in the meantime.
+    if (!/duplicate column/i.test(err.message)) throw err;
+  }
+}
+
+// Databases from before personal codes hold one shared learner's data. All of it
+// goes to user 1, the first profile that gets created. Every step can safely run
+// again; mistakes.user_id is added last and marks the upgrade as complete.
+async function upgradeOldDatabase(client) {
+  await addColumn(client, "vocabulary", "lang", "TEXT NOT NULL DEFAULT 'fa'");
+  await addColumn(client, "mistakes", "lang", "TEXT NOT NULL DEFAULT 'fa'");
+  if (await hasColumn(client, "mistakes", "user_id")) return;
+
+  await client.execute(
+    "INSERT OR IGNORE INTO user_activity (user_id, activity_date) SELECT 1, activity_date FROM activity_log"
+  );
+  await client.execute(
+    `INSERT OR IGNORE INTO topic_progress (user_id, slug, mastery_score, attempts, correct, last_reviewed_at)
+     SELECT 1, slug, mastery_score, attempts, correct, last_reviewed_at FROM grammar_topics WHERE attempts > 0`
+  );
+  for (const table of ["vocabulary", "diagnostic_results", "roadmap_phases", "conversation_log", "mistakes"]) {
+    await addColumn(client, table, "user_id", "INTEGER NOT NULL DEFAULT 1");
+  }
+}
+
+// Runs once per server process, however many requests arrive together.
+let schemaReady;
+export function ensureSchema() {
+  schemaReady ??= createSchema().catch((err) => {
+    schemaReady = null;
+    throw err;
+  });
+  return schemaReady;
+}
+
+async function createSchema() {
   const client = db();
   const statements = SCHEMA.split(";").map((s) => s.trim()).filter(Boolean);
   for (const stmt of statements) {
     await client.execute(stmt + ";");
   }
+
+  await upgradeOldDatabase(client);
 
   const existing = await client.execute("SELECT COUNT(*) as c FROM grammar_topics");
   const count = Number(existing.rows[0]?.c ?? 0);
@@ -140,18 +211,20 @@ export async function ensureSchema() {
 
 // Records "the learner did something today" so we can compute a simple,
 // honest streak (consecutive calendar days with at least one activity).
-export async function recordActivity() {
+export async function recordActivity(userId) {
   const client = db();
-  await client.execute(
-    "INSERT INTO activity_log (activity_date) VALUES (date('now')) ON CONFLICT(activity_date) DO NOTHING"
-  );
+  await client.execute({
+    sql: "INSERT INTO user_activity (user_id, activity_date) VALUES (?, date('now')) ON CONFLICT DO NOTHING",
+    args: [userId],
+  });
 }
 
-export async function computeStreak() {
+export async function computeStreak(userId) {
   const client = db();
-  const result = await client.execute(
-    "SELECT activity_date FROM activity_log ORDER BY activity_date DESC LIMIT 400"
-  );
+  const result = await client.execute({
+    sql: "SELECT activity_date FROM user_activity WHERE user_id = ? ORDER BY activity_date DESC LIMIT 400",
+    args: [userId],
+  });
   const dates = new Set(result.rows.map((r) => r.activity_date));
   let streak = 0;
   let cursor = new Date();

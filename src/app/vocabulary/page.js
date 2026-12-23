@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
 function AddWordForm({ onAdded }) {
+  const { language, content } = useLanguage();
   const [word, setWord] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +33,7 @@ function AddWordForm({ onAdded }) {
   return (
     <div className="rounded-2xl border border-ink-950/[0.07] bg-paper-card shadow-card p-5 mb-8">
       <div className="text-[11px] font-mono uppercase tracking-wide text-ink-950/40 mb-3">
-        Neues Wort hinzufügen · افزودن لغت جدید
+        Neues Wort hinzufügen · {content.ui.addWord}
       </div>
       <div className="flex gap-2.5">
         <input
@@ -49,7 +52,7 @@ function AddWordForm({ onAdded }) {
         </button>
       </div>
       <p className="text-xs text-ink-950/35 mt-2">
-        Die KI ergänzt automatisch Artikel, Plural, Dari-Bedeutung, Beispielsatz und typische Kollokationen.
+        Die KI ergänzt automatisch Artikel, Plural, Bedeutung auf {language.nameDe}, Beispielsatz und typische Kollokationen.
       </p>
       {error && <p className="text-xs text-signal-dat mt-2">{error}</p>}
     </div>
@@ -75,11 +78,11 @@ function ReviewCard({ item, onReview }) {
           </button>
         ) : (
           <div className="mt-4 space-y-3 animate-rise">
-            <p className="dari text-xl text-ink-950/85">{item.dari_meaning}</p>
+            <Native className="text-xl text-ink-950/85">{item.native_meaning}</Native>
             {item.example_de && (
               <div className="pt-3 border-t border-ink-950/[0.07]">
                 <p className="text-sm text-ink-950/70">{item.example_de}</p>
-                {item.example_dari && <p className="dari text-sm text-ink-950/50">{item.example_dari}</p>}
+                <Native className="text-sm text-ink-950/50">{item.example_native}</Native>
               </div>
             )}
             {collocations.length > 0 && (
@@ -108,6 +111,7 @@ function ReviewCard({ item, onReview }) {
 }
 
 export default function VocabularyPage() {
+  const { lang, content } = useLanguage();
   const [vocab, setVocab] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviewIndex, setReviewIndex] = useState(0);
@@ -123,7 +127,8 @@ export default function VocabularyPage() {
       });
   }
 
-  useEffect(load, []);
+  // Meanings are saved per language, so the list follows the chosen language.
+  useEffect(load, [lang]);
 
   const now = Date.now();
   const due = vocab.filter((v) => new Date(v.due_at).getTime() <= now);
@@ -142,7 +147,7 @@ export default function VocabularyPage() {
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-2xl font-semibold mb-1">Wortschatz</h1>
-      <p className="dari text-sm text-ink-950/40 mb-6">لغات — نه فقط شناختن، بلکه استفاده فعال</p>
+      <Native className="text-sm text-ink-950/40 mb-6">{content.ui.vocabularyIntro}</Native>
 
       <AddWordForm onAdded={load} />
 
@@ -169,7 +174,7 @@ export default function VocabularyPage() {
           {vocab.map((v) => (
             <div key={v.id} className="rounded-xl border border-ink-950/[0.07] bg-paper-card p-3.5">
               <p className="font-medium text-sm">{v.article ? `${v.article} ` : ""}{v.word}</p>
-              <p className="dari text-sm text-ink-950/50">{v.dari_meaning}</p>
+              <Native className="text-sm text-ink-950/50">{v.native_meaning}</Native>
             </div>
           ))}
         </div>

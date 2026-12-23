@@ -1,6 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CaseCircuit from "@/components/CaseCircuit";
+import Native from "@/components/Native";
+import { useLanguage } from "@/components/LanguageProvider";
 
 const SUGGESTIONS = [
   "Ich gebe meinem Bruder das Geschenk.",
@@ -10,10 +12,14 @@ const SUGGESTIONS = [
 ];
 
 export default function AnalyzePage() {
+  const { lang, content } = useLanguage();
   const [sentence, setSentence] = useState("");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+
+  // An analysis is written in one language, so drop it when the learner switches.
+  useEffect(() => setData(null), [lang]);
 
   async function analyze(text) {
     const s = text ?? sentence;
@@ -39,7 +45,7 @@ export default function AnalyzePage() {
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-2xl font-semibold mb-1">Satz-Analyse</h1>
-      <p className="dari text-sm text-ink-950/40 mb-6">هر جمله آلمانی که بنویسی را با کیس‌ها و مقایسه با دری تحلیل می‌کنیم</p>
+      <Native className="text-sm text-ink-950/40 mb-6">{content.ui.analyzeIntro}</Native>
 
       <div className="flex flex-col sm:flex-row gap-2.5 mb-4">
         <input
