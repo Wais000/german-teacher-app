@@ -6,7 +6,7 @@ import fr from "./fr";
 import ru from "./ru";
 import tr from "./tr";
 
-// Imported by the root layout only (server side), so the browser downloads
+// Import this on the server only (root layout, API routes), so the browser downloads
 // just the one language the learner picked.
 const CONTENT = { ar, en, es, fa, fr, ru, tr };
 

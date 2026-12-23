@@ -23,6 +23,7 @@ export default {
     examples: "Ejemplos",
     exercise: "Ejercicio",
     result: "Resultado",
+    aiLimit: "Has usado tus {limit} consultas de IA de hoy. ¡Vuelve mañana! Las lecciones, la prueba de nivel y el repaso de vocabulario siguen disponibles.",
   },
   demo: {
     translation: "Le doy el libro al hombre.",

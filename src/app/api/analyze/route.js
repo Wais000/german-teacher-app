@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withAiLimit } from "@/lib/aiLimit";
 import { currentUser, noUserResponse } from "@/lib/user";
 import { analyzeSentence } from "@/lib/ai";
 import { recordActivity } from "@/lib/db";
@@ -12,12 +13,12 @@ export async function POST(req) {
     if (!sentence || !sentence.trim()) {
       return NextResponse.json({ error: "Bitte gib einen Satz ein." }, { status: 400 });
     }
-    const result = await analyzeSentence(sentence.trim(), requestLang());
+    const result = await withAiLimit(user.id, () => analyzeSentence(sentence.trim(), requestLang()));
 
     await recordActivity(user.id);
 
     return NextResponse.json(result);
   } catch (err) {
-    return NextResponse.json({ error: err.message || "Analyse fehlgeschlagen." }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Analyse fehlgeschlagen." }, { status: err.httpStatus || 500 });
   }
 }

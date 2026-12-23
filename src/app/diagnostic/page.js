@@ -118,7 +118,7 @@ function PracticeView({ category, questions, loading, error, step, answers, chec
 
       {!loading && error && (
         <div className="rounded-2xl bg-paper-card border border-ink-950/[0.07] shadow-card p-6">
-          <p className="text-sm text-signal-dat mb-4">{error}</p>
+          <p dir="auto" className="text-sm text-signal-dat mb-4">{error}</p>
           <button
             onClick={onClose}
             className="rounded-full bg-ink-950 text-paper px-5 py-2.5 text-sm font-medium hover:bg-ember-600 transition-colors"

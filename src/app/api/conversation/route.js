@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withAiLimit } from "@/lib/aiLimit";
 import { currentUser, noUserResponse } from "@/lib/user";
 import { converse } from "@/lib/ai";
 import { db, recordActivity } from "@/lib/db";
@@ -14,7 +15,9 @@ export async function POST(req) {
     }
 
     const lang = requestLang();
-    const result = await converse({ mode: mode || "conversation", history: history || [], message: message.trim(), lang });
+    const result = await withAiLimit(user.id, () =>
+      converse({ mode: mode || "conversation", history: history || [], message: message.trim(), lang })
+    );
 
     const client = db();
 
@@ -52,6 +55,6 @@ export async function POST(req) {
 
     return NextResponse.json(result);
   } catch (err) {
-    return NextResponse.json({ error: err.message || "Fehler im Gespräch." }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Fehler im Gespräch." }, { status: err.httpStatus || 500 });
   }
 }

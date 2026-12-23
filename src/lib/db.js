@@ -112,6 +112,13 @@ CREATE TABLE IF NOT EXISTS progress_snapshots (
   UNIQUE(snapshot_date)
 );
 
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id INTEGER NOT NULL,
+  usage_date TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, usage_date)
+);
+
 CREATE TABLE IF NOT EXISTS user_activity (
   user_id INTEGER NOT NULL,
   activity_date TEXT NOT NULL,

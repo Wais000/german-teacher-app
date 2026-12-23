@@ -33,6 +33,10 @@ a cookie (`learner_lang`) and can be changed any time in the navigation. Grammar
 progress and mistakes are shared between languages; vocabulary is listed per
 language, because the saved meanings are written in it.
 
+To add a language: add it to `src/lib/languages.js`, create
+`src/lib/content/<code>.js` with the same shape as the others, and register it in
+`src/lib/content/index.js`, and add its landing texts to `src/lib/landing.js`.
+
 ### Personal codes instead of accounts
 
 There is no login, email or password. "Start learning" creates a profile with a
@@ -43,9 +47,10 @@ that profile, and a lost code cannot be recovered.
 When upgrading an older database, its existing progress goes to the first profile
 that is created, so open the deployed app yourself before sharing the link.
 
-To add a language: add it to `src/lib/languages.js`, create
-`src/lib/content/<code>.js` with the same shape as the others, and register it in
-`src/lib/content/index.js`, and add its landing texts to `src/lib/landing.js`.
+### Daily AI limit
+
+Each profile can make 20 AI requests per day (set `AI_DAILY_LIMIT` to change it).
+The count resets at midnight UTC, and failed requests are not counted.
 
 ---
 

@@ -23,6 +23,7 @@ export default {
     examples: "Örnekler",
     exercise: "Alıştırma",
     result: "Sonuç",
+    aiLimit: "Bugünkü {limit} yapay zekâ hakkını kullandın. Yarın tekrar gel! Dersler, seviye testi ve kelime tekrarı kullanılmaya devam edebilir.",
   },
   demo: {
     translation: "Adama kitabı veriyorum.",

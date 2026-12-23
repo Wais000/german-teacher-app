@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withAiLimit } from "@/lib/aiLimit";
 import { currentUser, noUserResponse } from "@/lib/user";
 import { db, recordActivity } from "@/lib/db";
 import { enrichVocabulary } from "@/lib/ai";
@@ -31,9 +32,9 @@ export async function POST(req) {
       return NextResponse.json({ error: "Bitte gib ein Wort ein." }, { status: 400 });
     }
     try {
-      entry = await enrichVocabulary(body.word.trim(), lang);
+      entry = await withAiLimit(user.id, () => enrichVocabulary(body.word.trim(), lang));
     } catch (err) {
-      return NextResponse.json({ error: err.message }, { status: 500 });
+      return NextResponse.json({ error: err.message }, { status: err.httpStatus || 500 });
     }
   } else {
     if (!body.word || !body.native_meaning) {

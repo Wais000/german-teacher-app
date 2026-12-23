@@ -77,7 +77,7 @@ export default function AnalyzePage() {
       </div>
 
       {error && (
-        <div className="rounded-xl bg-signal-dat/10 border border-signal-dat/25 p-4 text-sm text-signal-dat mb-6">
+        <div dir="auto" className="rounded-xl bg-signal-dat/10 border border-signal-dat/25 p-4 text-sm text-signal-dat mb-6">
           {error}
         </div>
       )}

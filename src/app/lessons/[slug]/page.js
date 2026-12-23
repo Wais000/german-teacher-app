@@ -125,7 +125,7 @@ export default function LessonPage() {
         >
           {loadingExtra ? "Generiere Beispiele…" : "+ 5 weitere Beispiele von der KI generieren"}
         </button>
-        {extraError && <p className="text-xs text-signal-dat mt-2">{extraError}</p>}
+        {extraError && <p dir="auto" className="text-xs text-signal-dat mt-2">{extraError}</p>}
       </section>
 
       {/* Exercise */}

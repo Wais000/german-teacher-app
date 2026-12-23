@@ -54,7 +54,7 @@ function AddWordForm({ onAdded }) {
       <p className="text-xs text-ink-950/35 mt-2">
         Die KI ergänzt automatisch Artikel, Plural, Bedeutung auf {language.nameDe}, Beispielsatz und typische Kollokationen.
       </p>
-      {error && <p className="text-xs text-signal-dat mt-2">{error}</p>}
+      {error && <p dir="auto" className="text-xs text-signal-dat mt-2">{error}</p>}
     </div>
   );
 }

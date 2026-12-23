@@ -122,7 +122,7 @@ export default function ConversationPage() {
             </div>
           </div>
         )}
-        {error && <p className="text-xs text-signal-dat">{error}</p>}
+        {error && <p dir="auto" className="text-xs text-signal-dat">{error}</p>}
         <div ref={bottomRef} />
       </div>
 
