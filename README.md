@@ -28,7 +28,7 @@ grammar systems differ — matching how the app was specified to teach.
 ### Languages
 
 Opening the app at `/` shows a landing page that explains it and asks which language
-you want explanations in (English is preselected on the first visit). The choice is stored in
+you want explanations in (it always opens with English selected). The choice is stored in
 a cookie (`learner_lang`) and can be changed any time in the navigation. Grammar
 progress and mistakes are shared between languages; vocabulary is listed per
 language, because the saved meanings are written in it.
